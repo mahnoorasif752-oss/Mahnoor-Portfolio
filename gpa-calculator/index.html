@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Semester GPA and CGPA calculator with an editable grading scale, credit-hour weighting, letter grades and print/PDF export.">
+  <title>Semester GPA Calculator</title>
+  <meta name="claude:search" content="A semester GPA and CGPA calculator. Enter each subject's credit hours and marks, and it works out the credit-weighted GPA, letter grades and a cumulative GPA across semesters. Includes an editable grading scale with presets. Navy and gold look, works on phones, automatic dark mode. Also called a grade calculator or GPA calculator.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <style>
+/* ==========================================================================
+   Semester GPA Calculator — style.css
+   Layout: navy masthead with gold rule, tabs (Calculator / CGPA / Grading
+   scale), a main panel and a sticky result card.
+   Fonts: Archivo (headings), Source Sans 3 (body), IBM Plex Mono (numbers).
+   Sections: 1 Theme  2 Base  3 Masthead  4 Layout  5 Buttons & alerts
+             6 Form controls  7 Subject / CGPA rows  8 Result card
+             9 Grading scale  10 Print
+   ========================================================================== */
+
+/* ---------- 1. Theme (CSS variables, light + automatic dark) ---------- */
+:root{
+  color-scheme:light dark;
+  --bg:#F3F6FA; --surface:#FFFFFF; --surface-2:#EEF2F8; --ink:#0F1A2B; --ink-2:#4A5A72; --ink-3:#7A889E;
+  --line:#DCE3EE; --line-2:#C9D3E2;
+  --navy:#12284A; --navy-2:#1C3A66; --on-navy:#F4F7FC; --on-navy-2:#AFC0DA;
+  --gold:#C49A3A; --gold-ink:#8A6516;
+  --focus:#2F6FDB;
+  --crit:#B42318; --crit-bg:#FDECEA; --warn:#9A6200; --warn-bg:#FFF4DB; --ok:#1F7A4D; --ok-bg:#E6F4EC;
+  --pri:#12284A; --pri-h:#1C3A66; --on-pri:#F4F7FC;
+  --font-d:'Archivo','Arial Narrow',system-ui,sans-serif;
+  --font-b:'Source Sans 3','Segoe UI',system-ui,sans-serif;
+  --font-m:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0A111D; --surface:#111A2A; --surface-2:#172235; --ink:#E6ECF5; --ink-2:#A9B6CB; --ink-3:#7C8AA2;
+    --line:#223149; --line-2:#2C3D5A;
+    --navy:#0D1B33; --navy-2:#1A2F52; --on-navy:#EEF3FB; --on-navy-2:#9FB2D0;
+    --gold:#E0BD62; --gold-ink:#E0BD62; --focus:#6FA0FF;
+    --crit:#FF8A7A; --crit-bg:#3A1612; --warn:#F2C062; --warn-bg:#33270C; --ok:#6CD3A0; --ok-bg:#0F2E20;
+    --pri:#2F5CA8; --pri-h:#3A6CC0; --on-pri:#FFFFFF;
+  }
+}
+
+/* ---------- 2. Base ---------- */
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{
+  margin:0;color:var(--ink);font-family:var(--font-b);font-size:15px;line-height:1.5;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+img{max-width:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+[hidden]{display:none!important}
+.wrap{
+  max-width:1120px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+@media (min-width:601px){
+  .wrap{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+}
+.print-only{display:none}
+
+/* ---------- 3. Masthead and tabs ---------- */
+.mast{background:var(--navy);color:var(--on-navy);position:relative;padding-top:env(safe-area-inset-top,0px)}
+.mast::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--gold)}
+.mast-top{padding-block:26px 14px}
+.eyebrow{font-family:var(--font-m);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--on-navy-2)}
+h1{font-family:var(--font-d);font-stretch:82%;font-weight:800;font-size:clamp(30px,4.6vw,46px);line-height:1.02;margin:6px 0 8px;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--gold)}
+.mast-sub{color:var(--on-navy-2);font-size:14.5px;max-width:64ch;margin:0}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.tab{
+  appearance:none;background:none;border:0;color:var(--on-navy-2);padding:12px 16px 14px;font-weight:600;
+  font-size:15px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;position:relative;z-index:1;
+}
+.tab:hover{color:var(--on-navy)}
+.tab[aria-selected="true"]{color:var(--on-navy);border-bottom-color:var(--on-navy)}
+
+/* ---------- 4. Layout ---------- */
+main{padding-block:26px 60px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.split > *{min-width:0}
+.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);display:grid;gap:14px}
+@media (max-width:900px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;order:-1}
+  .split.scale-view .side{order:2}
+  .formula-card{display:none}
+}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px 22px}
+@media (max-width:600px){.panel{padding:16px 14px 18px}}
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-ink);font-weight:700}
+h2{font-family:var(--font-d);font-stretch:85%;font-weight:750;font-size:clamp(22px,3vw,28px);line-height:1.1;margin:3px 0 0;text-wrap:balance}
+h3{font-family:var(--font-d);font-stretch:90%;font-weight:700;font-size:17px;margin:0 0 8px}
+
+/* ---------- 5. Buttons and alerts ---------- */
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{appearance:none;border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink-2)}
+.btn:hover{background:var(--surface-2);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:disabled:hover{background:var(--surface);color:var(--ink-2)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.btn.pri:hover{background:var(--pri-h);color:var(--on-pri)}
+.btn.armed{background:var(--crit-bg);border-color:var(--crit);color:var(--crit)}
+
+.alert{display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+.alert.crit{background:var(--crit-bg);color:var(--crit)}
+.alert.warn{background:var(--warn-bg);color:var(--warn)}
+.alert.note{background:var(--surface-2);color:var(--ink-2)}
+.alert b{font-weight:700}
+.alert .x{margin-left:auto;background:none;border:0;cursor:pointer;font-size:20px;line-height:1;color:inherit;padding:0 2px}
+
+/* ---------- 6. Form controls ---------- */
+.in{width:100%;border:1px solid var(--line-2);background:var(--bg);border-radius:9px;padding:8px 10px;min-width:0}
+.in.num{font-variant-numeric:tabular-nums;font-family:var(--font-m);font-size:14px}
+.in[aria-invalid="true"]{border-color:var(--crit);background:var(--crit-bg)}
+.in::placeholder{color:var(--ink-3);opacity:.8}
+select.in{cursor:pointer}
+
+/* ---------- 7. Subject rows and CGPA rows ---------- */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px 104px 84px 36px;gap:10px;align-items:center;grid-template-areas:"name cr mk gp pt rm"}
+.cols.cg{grid-template-columns:minmax(0,1fr) 110px 110px 36px;grid-template-areas:"name cr gp rm"}
+.cell{min-width:0}
+.name{grid-area:name}.cr{grid-area:cr}.mk{grid-area:mk}.gp{grid-area:gp}.pt{grid-area:pt}.rm{grid-area:rm}
+.head{padding:0 0 8px}
+.head span{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:700;white-space:nowrap}
+.head .r{text-align:right}
+.sub{padding:8px 0;border-top:1px solid var(--line)}
+.mini{display:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin-bottom:3px}
+.val{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-family:var(--font-m);font-size:15px;font-variant-numeric:tabular-nums;min-height:38px}
+.val b{font-weight:500}
+.val.fail b{color:var(--crit)}
+.sev{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:5px;padding:1px 6px;font-family:var(--font-b)}
+.sev.crit{background:var(--crit-bg);color:var(--crit)}
+.ltr{font-family:var(--font-b);font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:0 6px;line-height:1.5}
+.icon{appearance:none;width:34px;height:34px;border:0;background:none;border-radius:8px;color:var(--ink-3);cursor:pointer;font-size:22px;line-height:1}
+.icon:hover{background:var(--crit-bg);color:var(--crit)}
+.err{margin:6px 0 0;font-size:13px;color:var(--crit)}
+.empty{border:1px dashed var(--line-2);border-radius:12px;padding:26px 16px;text-align:center;color:var(--ink-2)}
+.empty p{margin:0 0 12px}
+@media (max-width:720px){
+  .head{display:none}
+  .cols{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"name name name rm" "cr mk gp pt";gap:8px}
+  .cols.cg{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;grid-template-areas:"name name rm" "cr gp gp"}
+  .mini{display:block}
+  .rm{align-self:end;justify-self:end}
+  .sub{padding:12px 0}
+  .val{justify-content:flex-start;min-height:38px;font-size:14px}
+}
+
+/* ---------- 8. Result card ---------- */
+.result{background:var(--navy);color:var(--on-navy);border-radius:14px;padding:20px 22px 20px;position:relative;overflow:hidden}
+.result::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--gold)}
+.result .eyebrow{display:block}
+.big{font-family:var(--font-d);font-stretch:80%;font-weight:800;font-size:clamp(56px,9vw,76px);line-height:1;margin:8px 0 2px;color:var(--gold);font-variant-numeric:tabular-nums}
+.of{color:var(--on-navy-2);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.16)}
+.stat .n{font-family:var(--font-d);font-weight:700;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat .l{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--on-navy-2);margin-top:3px}
+.how{margin-top:14px;font-family:var(--font-m);font-size:12.5px;color:var(--on-navy-2);line-height:1.55;overflow-wrap:anywhere}
+.how b{color:var(--on-navy);font-weight:500}
+.how .eq{display:block;margin-top:6px;color:var(--on-navy)}
+.ractions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.rbtn{appearance:none;border:1px solid rgba(255,255,255,.35);background:transparent;color:var(--on-navy);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13.5px;cursor:pointer}
+.rbtn:hover{background:rgba(255,255,255,.1)}
+.rbtn:disabled{opacity:.45;cursor:not-allowed}
+.rbtn:disabled:hover{background:transparent}
+.formula{font-size:13.5px;color:var(--ink-2);margin:0}
+.formula code{display:block;font-family:var(--font-m);font-size:12.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;color:var(--ink)}
+
+/* ---------- 9. Grading scale ---------- */
+.scale-head,.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 36px;gap:10px;align-items:center}
+.scale-head{padding-bottom:8px}
+.scale-head span{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+.srow{padding:4px 0;border-top:1px solid var(--line)}
+.srow .in{padding:6px 10px}
+.srow .to{font-family:var(--font-m);font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;padding-left:4px}
+.srow .to.unused{font-family:var(--font-b);font-style:italic;color:var(--warn)}
+.srow.fail{background:var(--crit-bg);color:var(--crit);border-radius:8px;border-top:0;padding:8px 10px;margin-bottom:6px;font-family:var(--font-m);font-size:14px}
+.srow.fail .sev{justify-self:start}
+.set{display:grid;gap:12px}
+.set label.row{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink);cursor:pointer}
+.set label.row input{margin-top:4px;width:16px;height:16px;flex:none;accent-color:var(--focus)}
+.field{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--ink)}
+.field small{font-weight:400;color:var(--ink-3)}
+.set .field .in{max-width:120px}
+.field.preset{margin-bottom:14px}
+.field.preset .in{max-width:420px}
+.note-s{font-size:13.5px;color:var(--ink-2);margin:0}
+.note-s b{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- 10. Print / Save as PDF ---------- */
+@page{margin:14mm}
+@media print{
+  :root{color-scheme:light}
+  html,body{background:#fff!important;color:#000!important;font-size:13px}
+  .mast{background:#fff;color:#000;border-bottom:2px solid #000;padding-top:0}
+  .mast::after,.result::after{display:none}
+  .mast-top{padding-block:0 8px}
+  .mast .eyebrow,.mast-sub,.print-only{color:#333}
+  .print-only{display:block;margin:6px 0 0;font-size:12px}
+  h1 em{color:#000}
+  .tabs,.btns,.ractions,.icon,.rm,.alert.note,.alert .x,.formula-card,.mini{display:none!important}
+  main{padding-block:14px 0}
+  .split{display:block}
+  .side{position:static;display:block;margin-top:14px}
+  .panel{border:0;padding:0}
+  .result{background:#fff;color:#000;border:1px solid #000}
+  .big{color:#000}
+  .result .eyebrow,.of,.stat .l,.how{color:#333}
+  .how b,.how .eq{color:#000}
+  .cols{grid-template-columns:minmax(0,1fr) 90px 90px 110px 90px;grid-template-areas:"name cr mk gp pt"}
+  .cols.cg{grid-template-columns:minmax(0,1fr) 110px 110px;grid-template-areas:"name cr gp"}
+  .in{border:0;background:none;padding:0;appearance:none;-moz-appearance:textfield}
+  .in::-webkit-outer-spin-button,.in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .sub{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ MASTHEAD + TABS ============ -->
+<header class="mast">
+  <div class="wrap">
+    <div class="mast-top">
+      <div class="eyebrow">Semester results</div>
+      <h1>Semester <em>GPA</em> Calculator</h1>
+      <p class="mast-sub">Enter each subject's credit hours and obtained marks. Subject GPA comes from the grading scale, and the semester GPA is weighted by credit hours.</p>
+      <p class="print-only" id="printMeta"></p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-calc" aria-selected="true" aria-controls="viewCalc" data-view="calc">Calculator</button>
+      <button class="tab" role="tab" id="tab-cgpa" aria-selected="false" aria-controls="viewCgpa" data-view="cgpa" tabindex="-1">CGPA</button>
+      <button class="tab" role="tab" id="tab-scale" aria-selected="false" aria-controls="viewScale" data-view="scale" tabindex="-1">Grading scale</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ VIEW 1: CALCULATOR ============ -->
+  <div class="split" id="viewCalc" role="tabpanel" aria-labelledby="tab-calc">
+    <section class="panel" aria-labelledby="subjTitle">
+      <div class="ph">
+        <div><div class="k">Subjects</div><h2 id="subjTitle">Marks and credit hours</h2></div>
+        <div class="btns">
+          <button class="btn pri" type="button" id="addBtn">+ Add subject</button>
+          <button class="btn" type="button" id="clearBtn">Clear all</button>
+        </div>
+      </div>
+      <div class="alert note" id="sampleNote" hidden>
+        <span><b>Sample subjects.</b> Replace them with your own, or use Clear all to start empty.</span>
+        <button class="x" type="button" id="sampleX" aria-label="Dismiss">×</button>
+      </div>
+      <div class="cols head" aria-hidden="true">
+        <span class="name">Subject</span><span class="cr">Credit hours</span><span class="mk">Marks (0–100)</span>
+        <span class="gp r">GPA</span><span class="pt r">GPA × CH</span><span class="rm"></span>
+      </div>
+      <div id="rows"></div>
+      <div class="empty" id="emptyState" hidden>
+        <p>No subjects yet. Add the first one to start calculating.</p>
+        <button class="btn pri" type="button" id="addBtn2">+ Add subject</button>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="Result">
+      <div class="result">
+        <span class="eyebrow">Semester GPA</span>
+        <div class="big" id="gpaBig" aria-live="polite">—</div>
+        <div class="of" id="gpaOf">Add marks and credit hours to see your GPA</div>
+        <div class="stats">
+          <div class="stat"><div class="n" id="sCr">0</div><div class="l">Credit hrs</div></div>
+          <div class="stat"><div class="n" id="sQp">0</div><div class="l">GPA × CH</div></div>
+          <div class="stat"><div class="n" id="sN">0</div><div class="l">Subjects</div></div>
+        </div>
+        <div class="how" id="how" hidden></div>
+        <div class="ractions">
+          <button class="rbtn" type="button" id="toCgpa" disabled>Add to CGPA</button>
+        </div>
+      </div>
+      <div id="alerts"></div>
+      <div class="panel formula-card">
+        <h3>Formula</h3>
+        <p class="formula">Weighted by credit hours, not a simple average.
+          <code>Semester GPA = Σ (Subject GPA × Credit hours) ÷ Σ Credit hours</code></p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ VIEW 2: CGPA ============ -->
+  <div class="split" id="viewCgpa" role="tabpanel" aria-labelledby="tab-cgpa" hidden>
+    <section class="panel" aria-labelledby="cgTitle">
+      <div class="ph">
+        <div><div class="k">Cumulative</div><h2 id="cgTitle">Semesters</h2></div>
+        <div class="btns">
+          <button class="btn pri" type="button" id="cgAdd">+ Add semester</button>
+          <button class="btn" type="button" id="toCgpa2" disabled>+ Add current semester</button>
+          <button class="btn" type="button" id="cgClear">Clear all</button>
+        </div>
+      </div>
+      <div class="cols cg head" id="cgHead" aria-hidden="true">
+        <span class="name">Semester</span><span class="cr">Credit hours</span>
+        <span class="gp">GPA</span><span class="rm"></span>
+      </div>
+      <div id="cgRows"></div>
+      <div class="empty" id="cgEmpty" hidden>
+        <p>No semesters yet. Add a past semester, or calculate the current one and use “Add to CGPA”.</p>
+        <button class="btn pri" type="button" id="cgAdd2">+ Add semester</button>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="CGPA result">
+      <div class="result">
+        <span class="eyebrow">Cumulative GPA</span>
+        <div class="big" id="cgBig" aria-live="polite">—</div>
+        <div class="of" id="cgOf">Add semesters to see your CGPA</div>
+        <div class="stats">
+          <div class="stat"><div class="n" id="cCr">0</div><div class="l">Credit hrs</div></div>
+          <div class="stat"><div class="n" id="cQp">0</div><div class="l">GPA × CH</div></div>
+          <div class="stat"><div class="n" id="cN">0</div><div class="l">Semesters</div></div>
+        </div>
+        <div class="how" id="cgHow" hidden></div>
+        <div class="ractions">
+        </div>
+      </div>
+      <div id="cgAlerts"></div>
+      <div class="panel formula-card">
+        <h3>Formula</h3>
+        <p class="formula">Each semester counts in proportion to its credit hours.
+          <code>CGPA = Σ (Semester GPA × Credit hours) ÷ Σ Credit hours</code></p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ VIEW 3: GRADING SCALE ============ -->
+  <div class="split scale-view" id="viewScale" role="tabpanel" aria-labelledby="tab-scale" hidden>
+    <section class="panel" aria-labelledby="scaleTitle">
+      <div class="ph">
+        <div><div class="k">Ready-reckoner</div><h2 id="scaleTitle">Grading scale</h2></div>
+        <div class="btns">
+          <button class="btn pri" type="button" id="addScale">+ Add row</button>
+          <button class="btn" type="button" id="resetScale">Reset to default</button>
+        </div>
+      </div>
+      <label class="field preset" for="preset">Preset
+        <select class="in" id="preset">
+          <option value="default">Default (50–100 marks → 2.0–4.0)</option>
+          <option value="us">Standard 4.0 (common US-style percentages)</option>
+          <option value="custom" hidden>Custom (edited)</option>
+        </select>
+        <small>Choosing a preset replaces the rows below. Check which scale your university uses.</small>
+      </label>
+      <p class="note-s" style="margin-bottom:14px">Each row applies from its starting mark up to the next row. Edit any value and every subject updates at once.</p>
+      <div id="scaleAlerts"></div>
+      <div class="srow fail" id="failRow"><span id="failTxt"></span><span>—</span><span id="failGpaTxt"></span><span></span></div>
+      <div class="scale-head"><span>Marks from</span><span>To</span><span>GPA</span><span></span></div>
+      <div id="scaleRows"></div>
+    </section>
+    <aside class="side">
+      <div class="panel set">
+        <h3>Rules</h3>
+        <label class="field" for="failGpa">GPA for a failed subject
+          <input class="in num" id="failGpa" type="number" step="0.1" min="0" inputmode="decimal">
+          <small>Applied to any marks below the lowest row.</small>
+        </label>
+        <label class="row" for="inclFailed"><input type="checkbox" id="inclFailed"><span>Count a failed subject's credit hours in the semester total</span></label>
+        <label class="row" for="roundMarks"><input type="checkbox" id="roundMarks"><span>Round marks to the nearest whole number before looking up the GPA</span></label>
+      </div>
+      <div class="panel">
+        <h3>How lookup works</h3>
+        <p class="note-s">Marks are matched to the highest row whose starting mark is at or below them. With the default table, 80 to 100 all give <b>4.0</b>, and anything under 50 is a fail.</p>
+      </div>
+      <div class="panel">
+        <h3>Letter grades</h3>
+        <p class="note-s">The letter next to each GPA is an approximate label worked out from the GPA (for example 3.85 and above is A). Your university's official letters may differ.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+/* ==========================================================================
+   Semester GPA Calculator — script.js
+   Plain JavaScript, no libraries. Everything is saved in the browser's
+   localStorage, so nothing leaves the device.
+
+   Sections
+     1  Helpers and number formatting
+     2  Default data (grading scale, presets, letter grades)
+     3  State, load and save
+     4  Calculation (scale lookup, one subject row)
+     5  Calculator tab (subject rows)
+     6  CGPA tab (semester rows)
+     7  Grading scale tab (rows, presets, rules)
+     8  Tabs, routing and printing
+     9  Start-up
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ---------- 1. Helpers and number formatting ---------- */
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var KEY = 'semester-gpa-calc-v1';          // kept the same so older saved data still loads
+  var uid = 0;
+  var nid = function () { return 'i' + (++uid); };
+
+  function r2(x) { return Math.round(x * 100 + 1e-9) / 100; }
+  function f2(x) { return r2(x).toFixed(2); }                        // 3.5   -> "3.50"
+  function fn(x) { return String(Number(r2(x).toFixed(2))); }        // 3     -> "3", 2.5 -> "2.5"
+  /* GPA display: at least one decimal, at most two (4 -> "4.0", 3.5 -> "3.5", 3.67 -> "3.67").
+     The same function is used on screen and in the "how" line, so what you see always adds up. */
+  function fg(x) {
+    var s = r2(x).toFixed(2);
+    return s.charAt(s.length - 1) === '0' ? s.slice(0, -1) : s;
+  }
+  function parseNum(s) { return (s === '' || s == null) ? NaN : Number(s); }
+  function isNum(v) { return v !== '' && v !== null && v !== undefined && isFinite(v); }
+
+  /* ---------- 2. Default data ---------- */
+  /* Default scale: 50 marks -> 2.0 ... 79 marks -> 3.9, then 80 and above -> 4.0. */
+  var GP = [2.0, 2.1, 2.1, 2.2, 2.3, 2.3, 2.4, 2.5, 2.5, 2.6, 2.7, 2.7, 2.8, 2.9, 2.9, 3.0, 3.1, 3.1, 3.2, 3.3, 3.3, 3.4, 3.5, 3.5, 3.6, 3.7, 3.7, 3.8, 3.9, 3.9];
+  function defaultScale() {
+    var a = GP.map(function (g, i) { return { id: nid(), from: 50 + i, gpa: g }; });
+    a.push({ id: nid(), from: 80, gpa: 4.0 });
+    return a;
+  }
+  /* Common US-style percentage scale (A = 93+, A- = 90, B+ = 87 ...). Below 60 is a fail. */
+  var US_ROWS = [[60, 0.7], [63, 1.0], [67, 1.3], [70, 1.7], [73, 2.0], [77, 2.3], [80, 2.7], [83, 3.0], [87, 3.3], [90, 3.7], [93, 4.0]];
+  function usScale() {
+    return US_ROWS.map(function (r) { return { id: nid(), from: r[0], gpa: r[1] }; });
+  }
+  var PRESETS = { 'default': defaultScale, 'us': usScale };
+
+  /* Approximate letter grade from a GPA. Edit these limits if your university differs. */
+  var LETTERS = [[3.85, 'A'], [3.5, 'A-'], [3.15, 'B+'], [2.85, 'B'], [2.5, 'B-'], [2.15, 'C+'], [1.85, 'C'], [1.5, 'C-'], [1.15, 'D+'], [0.85, 'D'], [0.5, 'D-']];
+  function letterFor(gpa, pass) {
+    if (!pass) return 'F';
+    for (var i = 0; i < LETTERS.length; i++) { if (gpa >= LETTERS[i][0]) return LETTERS[i][1]; }
+    return 'F';
+  }
+
+  function defaultSettings() { return { failGpa: 0, includeFailed: true, round: true }; }
+  function sampleSubjects() {
+    return [['Calculus II', '3', '72'], ['Programming Fundamentals', '4', '81'], ['English Composition', '2', '64'], ['Islamic Studies', '2', '88'], ['Physics Lab', '1', '55']]
+      .map(function (r) { return { id: nid(), name: r[0], credits: r[1], marks: r[2] }; });
+  }
+
+  /* ---------- 3. State, load and save ---------- */
+  var state = { subjects: sampleSubjects(), scale: defaultScale(), settings: defaultSettings(), sample: true, cgpa: [] };
+  var lastResult = null;   // { credits, gpa } of the current semester, used by "Add to CGPA"
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (d && Array.isArray(d.subjects) && Array.isArray(d.scale) && d.settings) {
+        state.subjects = d.subjects.map(function (s) {
+          return { id: nid(), name: String(s.name || ''), credits: String(s.credits == null ? '' : s.credits), marks: String(s.marks == null ? '' : s.marks) };
+        });
+        state.scale = d.scale.map(function (r) { return { id: nid(), from: r.from, gpa: r.gpa }; });
+        state.settings = {
+          failGpa: Number(d.settings.failGpa) || 0,
+          includeFailed: d.settings.includeFailed !== false,
+          round: d.settings.round !== false
+        };
+        state.sample = !!d.sample;
+        state.cgpa = Array.isArray(d.cgpa) ? d.cgpa.map(function (c) {
+          return { id: nid(), name: String(c.name || ''), credits: String(c.credits == null ? '' : c.credits), gpa: String(c.gpa == null ? '' : c.gpa) };
+        }) : [];
+      }
+    } catch (e) { /* storage blocked or data damaged: start with the defaults */ }
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        subjects: state.subjects.map(function (s) { return { name: s.name, credits: s.credits, marks: s.marks }; }),
+        scale: state.scale.map(function (r) { return { from: r.from, gpa: r.gpa }; }),
+        settings: state.settings,
+        sample: state.sample,
+        cgpa: state.cgpa.map(function (c) { return { name: c.name, credits: c.credits, gpa: c.gpa }; })
+      }));
+    } catch (e) { /* ignore: the calculator still works without saving */ }
+  }
+
+  /* ---------- 4. Calculation ---------- */
+  /* Valid scale rows, highest starting mark first. If two rows start at the same mark,
+     the one with the higher GPA comes first and is the one that is used. */
+  function validScale() {
+    return state.scale.filter(function (r) {
+      return isNum(r.from) && Number(r.from) >= 0 && Number(r.from) <= 100 && isNum(r.gpa) && Number(r.gpa) >= 0;
+    }).slice().sort(function (a, b) { return (Number(b.from) - Number(a.from)) || (Number(b.gpa) - Number(a.gpa)); });
+  }
+  function lowestFrom() {
+    var v = validScale();
+    return v.length ? Number(v[v.length - 1].from) : null;
+  }
+  function highestGpa() {
+    return validScale().reduce(function (m, r) { return Math.max(m, Number(r.gpa)); }, 4);
+  }
+  /* Marks -> { gpa, pass }. Marks below the lowest row are a fail. */
+  function lookup(marks) {
+    var m = state.settings.round ? Math.round(marks) : marks;
+    var v = validScale();
+    for (var i = 0; i < v.length; i++) {
+      if (m >= Number(v[i].from)) return { gpa: Number(v[i].gpa), pass: true };
+    }
+    return { gpa: state.settings.failGpa, pass: false };
+  }
+  /* One subject row -> either { ok:true, ... } or { ok:false, errors }. */
+  function calcRow(s) {
+    var cr = parseNum(s.credits), mk = parseNum(s.marks);
+    var crErr = (s.credits !== '' && !(cr > 0)) ? 'Credit hours must be more than 0.' : '';
+    var mkErr = (s.marks !== '' && !(mk >= 0 && mk <= 100)) ? 'Marks must be between 0 and 100.' : '';
+    var touched = (s.credits !== '' || s.marks !== '');
+    if (crErr || mkErr || isNaN(cr) || isNaN(mk)) return { ok: false, crErr: crErr, mkErr: mkErr, partial: touched };
+    var g = lookup(mk);
+    return { ok: true, cr: cr, mk: mk, gpa: g.gpa, pass: g.pass, qp: g.gpa * cr };
+  }
+
+  /* ---------- 5. Calculator tab ---------- */
+  var rowsEl = $('#rows');
+
+  function rowEl(s) {
+    var d = document.createElement('div');
+    d.className = 'sub'; d.dataset.id = s.id;
+    d.innerHTML =
+      '<div class="cols">' +
+        '<div class="cell name"><label class="mini" for="n-' + s.id + '">Subject</label><input class="in" id="n-' + s.id + '" type="text" data-f="name" placeholder="Subject name" autocomplete="off"></div>' +
+        '<div class="cell cr"><label class="mini" for="c-' + s.id + '">Credit hrs</label><input class="in num" id="c-' + s.id + '" type="number" inputmode="decimal" min="0" step="any" data-f="credits" placeholder="3" aria-label="Credit hours"></div>' +
+        '<div class="cell mk"><label class="mini" for="m-' + s.id + '">Marks</label><input class="in num" id="m-' + s.id + '" type="number" inputmode="decimal" min="0" max="100" step="any" data-f="marks" placeholder="0–100" aria-label="Obtained marks"></div>' +
+        '<div class="cell gp"><span class="mini">GPA</span><span class="val" data-o="val"><b data-o="gpa">—</b><span class="ltr" data-o="ltr" title="Approximate letter grade" hidden></span><span class="sev crit" data-o="fail" hidden>Fail</span></span></div>' +
+        '<div class="cell pt"><span class="mini">GPA × CH</span><span class="val"><b data-o="qp">—</b></span></div>' +
+        '<div class="cell rm"><button class="icon" type="button" data-act="rm" aria-label="Remove subject">×</button></div>' +
+      '</div><p class="err" data-o="err" hidden></p>';
+    // Values are set as properties (not inside the HTML string) so typed text can never become markup.
+    d.querySelector('[data-f="name"]').value = s.name;
+    d.querySelector('[data-f="credits"]').value = s.credits;
+    d.querySelector('[data-f="marks"]').value = s.marks;
+    return d;
+  }
+  function renderSubjects() {
+    rowsEl.textContent = '';
+    state.subjects.forEach(function (s) { rowsEl.appendChild(rowEl(s)); });
+    $('#emptyState').hidden = state.subjects.length > 0;
+    $('.cols.head').hidden = state.subjects.length === 0;
+  }
+  function addSubject(focus) {
+    state.sample = false;
+    var s = { id: nid(), name: '', credits: '', marks: '' };
+    state.subjects.push(s);
+    rowsEl.appendChild(rowEl(s));
+    $('#emptyState').hidden = true; $('.cols.head').hidden = false;
+    update();
+    if (focus) { var el = $('#n-' + s.id); if (el) el.focus(); }
+  }
+
+  /* Recalculate everything on the Calculator tab and save. */
+  function update() {
+    var totCr = 0, totQp = 0, counted = 0, fails = 0, partial = 0, terms = [];
+    var incl = state.settings.includeFailed;
+
+    state.subjects.forEach(function (s) {
+      var el = rowsEl.querySelector('[data-id="' + s.id + '"]');
+      if (!el) return;
+      var r = calcRow(s);
+      var gpa = el.querySelector('[data-o="gpa"]'), qp = el.querySelector('[data-o="qp"]'),
+          fail = el.querySelector('[data-o="fail"]'), ltr = el.querySelector('[data-o="ltr"]'),
+          val = el.querySelector('[data-o="val"]'), err = el.querySelector('[data-o="err"]');
+      var ci = el.querySelector('[data-f="credits"]'), mi = el.querySelector('[data-f="marks"]');
+
+      ci.setAttribute('aria-invalid', r.crErr ? 'true' : 'false');
+      mi.setAttribute('aria-invalid', r.mkErr ? 'true' : 'false');
+      var msg = r.crErr || r.mkErr || '';
+      err.textContent = msg; err.hidden = !msg;
+
+      if (r.ok) {
+        gpa.textContent = fg(r.gpa); qp.textContent = fn(r.qp);
+        fail.hidden = r.pass; val.classList.toggle('fail', !r.pass);
+        ltr.hidden = !r.pass; ltr.textContent = letterFor(r.gpa, r.pass);
+        counted++;
+        if (!r.pass) fails++;
+        if (r.pass || incl) { totCr += r.cr; totQp += r.qp; terms.push(fg(r.gpa) + '×' + fn(r.cr)); }
+      } else {
+        gpa.textContent = '—'; qp.textContent = '—'; fail.hidden = true; ltr.hidden = true; val.classList.remove('fail');
+        if (r.partial) partial++;
+      }
+    });
+
+    $('#sCr').textContent = fn(totCr);
+    $('#sQp').textContent = fn(totQp);
+    $('#sN').textContent = counted;
+
+    var gpaBig = $('#gpaBig'), of = $('#gpaOf'), how = $('#how');
+    if (totCr > 0) {
+      var g = totQp / totCr;
+      lastResult = { credits: totCr, gpa: g };
+      gpaBig.textContent = f2(g);
+      of.textContent = 'out of 4.00 · grade ≈ ' + letterFor(g, true) + ' · ' + fn(totCr) + ' credit hours';
+      how.hidden = false;
+      how.innerHTML = '<span>(' + terms.join(' + ') + ')</span><span class="eq"><b>' + fn(totQp) + '</b> ÷ <b>' + fn(totCr) + '</b> = <b>' + f2(g) + '</b></span>';
+    } else {
+      lastResult = null;
+      gpaBig.textContent = '—';
+      of.textContent = 'Add marks and credit hours to see your GPA';
+      how.hidden = true;
+    }
+    $('#toCgpa').disabled = !lastResult;
+    $('#toCgpa2').disabled = !lastResult;
+
+    var low = lowestFrom(), html = '';
+    if (fails > 0) {
+      html += '<div class="alert crit"><span><b>' + fails + ' failed subject' + (fails > 1 ? 's' : '') + '.</b> Marks below ' +
+        (low == null ? 'the lowest scale row' : low) + ' give GPA ' + fg(state.settings.failGpa) +
+        (incl ? ' and still count toward the credit total.' : ' and are left out of the credit total.') + ' Change this under Grading scale.</span></div>';
+    }
+    if (partial > 0) {
+      html += '<div class="alert warn"><span><b>' + partial + ' row' + (partial > 1 ? 's are' : ' is') + ' not counted.</b> Fill in valid credit hours and marks for each subject.</span></div>';
+    }
+    $('#alerts').innerHTML = html;
+    $('#sampleNote').hidden = !state.sample || state.subjects.length === 0;
+    save();
+  }
+
+  rowsEl.addEventListener('input', function (e) {
+    var t = e.target, f = t.getAttribute('data-f');
+    if (!f) return;
+    var id = t.closest('.sub').dataset.id;
+    var s = state.subjects.find(function (x) { return x.id === id; });
+    if (!s) return;
+    s[f] = t.value; state.sample = false; update();
+  });
+  // Enter in the Marks box jumps to the next subject (or adds a new one after the last).
+  rowsEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.getAttribute('data-f') === 'marks') {
+      e.preventDefault();
+      var sub = e.target.closest('.sub');
+      if (sub === rowsEl.lastElementChild) addSubject(true);
+      else { var nx = sub.nextElementSibling.querySelector('[data-f="name"]'); if (nx) nx.focus(); }
+    }
+  });
+  rowsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act="rm"]');
+    if (!b) return;
+    var id = b.closest('.sub').dataset.id;
+    state.subjects = state.subjects.filter(function (x) { return x.id !== id; });
+    state.sample = false;
+    var el = b.closest('.sub'); el.parentNode.removeChild(el);
+    $('#emptyState').hidden = state.subjects.length > 0; $('.cols.head').hidden = state.subjects.length === 0;
+    update();
+  });
+
+  /* Two-step buttons ("Click again to confirm") so no browser confirm() dialog is needed. */
+  function armed(btn, armedLabel, action) {
+    var base = btn.textContent, timer = null;
+    btn.addEventListener('click', function () {
+      if (btn.classList.contains('armed')) {
+        clearTimeout(timer); btn.classList.remove('armed'); btn.textContent = base; action(); return;
+      }
+      btn.classList.add('armed'); btn.textContent = armedLabel;
+      timer = setTimeout(function () { btn.classList.remove('armed'); btn.textContent = base; }, 3500);
+    });
+  }
+  $('#addBtn').addEventListener('click', function () { addSubject(true); });
+  $('#addBtn2').addEventListener('click', function () { addSubject(true); });
+  $('#sampleX').addEventListener('click', function () { state.sample = false; update(); });
+  armed($('#clearBtn'), 'Click again to clear', function () {
+    state.subjects = []; state.sample = false; renderSubjects(); update();
+  });
+
+  /* ---------- 6. CGPA tab ---------- */
+  var cgRowsEl = $('#cgRows');
+
+  function cgRowEl(c) {
+    var d = document.createElement('div');
+    d.className = 'sub'; d.dataset.id = c.id;
+    d.innerHTML =
+      '<div class="cols cg">' +
+        '<div class="cell name"><label class="mini" for="cn-' + c.id + '">Semester</label><input class="in" id="cn-' + c.id + '" type="text" data-f="name" placeholder="e.g. Semester 1" autocomplete="off"></div>' +
+        '<div class="cell cr"><label class="mini" for="cc-' + c.id + '">Credit hrs</label><input class="in num" id="cc-' + c.id + '" type="number" inputmode="decimal" min="0" step="any" data-f="credits" placeholder="18" aria-label="Credit hours of this semester"></div>' +
+        '<div class="cell gp"><label class="mini" for="cg-' + c.id + '">GPA</label><input class="in num" id="cg-' + c.id + '" type="number" inputmode="decimal" min="0" step="any" data-f="gpa" placeholder="3.50" aria-label="GPA of this semester"></div>' +
+        '<div class="cell rm"><button class="icon" type="button" data-act="rm" aria-label="Remove semester">×</button></div>' +
+      '</div><p class="err" data-o="err" hidden></p>';
+    d.querySelector('[data-f="name"]').value = c.name;
+    d.querySelector('[data-f="credits"]').value = c.credits;
+    d.querySelector('[data-f="gpa"]').value = c.gpa;
+    return d;
+  }
+  function renderCgpa() {
+    cgRowsEl.textContent = '';
+    state.cgpa.forEach(function (c) { cgRowsEl.appendChild(cgRowEl(c)); });
+    $('#cgEmpty').hidden = state.cgpa.length > 0;
+    $('#cgHead').hidden = state.cgpa.length === 0;
+    updateCgpa();
+  }
+  function addSemester(values, focus) {
+    var c = { id: nid(), name: (values && values.name) || 'Semester ' + (state.cgpa.length + 1), credits: (values && values.credits) || '', gpa: (values && values.gpa) || '' };
+    state.cgpa.push(c);
+    cgRowsEl.appendChild(cgRowEl(c));
+    $('#cgEmpty').hidden = true; $('#cgHead').hidden = false;
+    updateCgpa();
+    if (focus) { var el = $('#cc-' + c.id); if (el) el.focus(); }
+  }
+  /* Copies the current semester result into a new CGPA row, then opens the CGPA tab. */
+  function addCurrentToCgpa() {
+    if (!lastResult) return;
+    // GPA is stored with 2 decimals, the same number shown on the result card.
+    addSemester({ credits: fn(lastResult.credits), gpa: f2(lastResult.gpa) }, false);
+    go('cgpa');
+  }
+
+  function updateCgpa() {
+    var maxG = highestGpa(), totCr = 0, totQp = 0, counted = 0, partial = 0, terms = [];
+    state.cgpa.forEach(function (c) {
+      var el = cgRowsEl.querySelector('[data-id="' + c.id + '"]');
+      if (!el) return;
+      var cr = parseNum(c.credits), g = parseNum(c.gpa);
+      var crErr = (c.credits !== '' && !(cr > 0)) ? 'Credit hours must be more than 0.' : '';
+      var gErr = (c.gpa !== '' && !(g >= 0 && g <= maxG)) ? 'GPA must be between 0 and ' + fg(maxG) + '.' : '';
+      el.querySelector('[data-f="credits"]').setAttribute('aria-invalid', crErr ? 'true' : 'false');
+      el.querySelector('[data-f="gpa"]').setAttribute('aria-invalid', gErr ? 'true' : 'false');
+      var err = el.querySelector('[data-o="err"]'), msg = crErr || gErr;
+      err.textContent = msg; err.hidden = !msg;
+      if (!crErr && !gErr && !isNaN(cr) && !isNaN(g)) {
+        totCr += cr; totQp += g * cr; counted++;
+        terms.push(fg(g) + '×' + fn(cr));
+      } else if (c.credits !== '' || c.gpa !== '') {
+        partial++;
+      }
+    });
+    $('#cCr').textContent = fn(totCr);
+    $('#cQp').textContent = fn(totQp);
+    $('#cN').textContent = counted;
+    var big = $('#cgBig'), of = $('#cgOf'), how = $('#cgHow');
+    if (totCr > 0) {
+      var g2 = totQp / totCr;
+      big.textContent = f2(g2);
+      of.textContent = 'out of 4.00 · grade ≈ ' + letterFor(g2, true) + ' · ' + fn(totCr) + ' credit hours';
+      how.hidden = false;
+      how.innerHTML = '<span>(' + terms.join(' + ') + ')</span><span class="eq"><b>' + fn(totQp) + '</b> ÷ <b>' + fn(totCr) + '</b> = <b>' + f2(g2) + '</b></span>';
+    } else {
+      big.textContent = '—';
+      of.textContent = 'Add semesters to see your CGPA';
+      how.hidden = true;
+    }
+    $('#cgAlerts').innerHTML = partial > 0
+      ? '<div class="alert warn"><span><b>' + partial + ' row' + (partial > 1 ? 's are' : ' is') + ' not counted.</b> Fill in valid credit hours and GPA for each semester.</span></div>'
+      : '';
+    save();
+  }
+
+  cgRowsEl.addEventListener('input', function (e) {
+    var t = e.target, f = t.getAttribute('data-f');
+    if (!f) return;
+    var id = t.closest('.sub').dataset.id;
+    var c = state.cgpa.find(function (x) { return x.id === id; });
+    if (!c) return;
+    c[f] = t.value; updateCgpa();
+  });
+  cgRowsEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.getAttribute('data-f') === 'gpa') {
+      e.preventDefault();
+      var sub = e.target.closest('.sub');
+      if (sub === cgRowsEl.lastElementChild) addSemester(null, true);
+      else { var nx = sub.nextElementSibling.querySelector('[data-f="credits"]'); if (nx) nx.focus(); }
+    }
+  });
+  cgRowsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act="rm"]');
+    if (!b) return;
+    var id = b.closest('.sub').dataset.id;
+    state.cgpa = state.cgpa.filter(function (x) { return x.id !== id; });
+    renderCgpa();
+  });
+  $('#cgAdd').addEventListener('click', function () { addSemester(null, true); });
+  $('#cgAdd2').addEventListener('click', function () { addSemester(null, true); });
+  $('#toCgpa').addEventListener('click', addCurrentToCgpa);
+  $('#toCgpa2').addEventListener('click', addCurrentToCgpa);
+  armed($('#cgClear'), 'Click again to clear', function () { state.cgpa = []; renderCgpa(); });
+
+  /* ---------- 7. Grading scale tab ---------- */
+  var scaleRowsEl = $('#scaleRows');
+
+  function scaleRowEl(r) {
+    var d = document.createElement('div');
+    d.className = 'srow'; d.dataset.id = r.id;
+    d.innerHTML =
+      '<input class="in num" type="number" min="0" max="100" step="any" data-sf="from" aria-label="Marks from">' +
+      '<span class="to" data-o="to">—</span>' +
+      '<input class="in num" type="number" min="0" step="0.1" data-sf="gpa" aria-label="GPA">' +
+      '<button class="icon" type="button" data-act="rms" aria-label="Remove row">×</button>';
+    d.querySelector('[data-sf="from"]').value = r.from;
+    d.querySelector('[data-sf="gpa"]').value = r.gpa;
+    return d;
+  }
+  function renderScale() {
+    scaleRowsEl.textContent = '';
+    state.scale.forEach(function (r) { scaleRowsEl.appendChild(scaleRowEl(r)); });
+    updateScale();
+  }
+  /* A compact text form of the scale, used to tell which preset (if any) is active. */
+  function signature(rows) {
+    return rows.filter(function (r) { return isNum(r.from) && isNum(r.gpa); })
+      .map(function (r) { return Number(r.from) + ':' + Number(r.gpa); })
+      .sort().join('|');
+  }
+  function syncPreset() {
+    var sig = signature(state.scale), found = 'custom';
+    Object.keys(PRESETS).forEach(function (k) {
+      if (found === 'custom' && signature(PRESETS[k]()) === sig) found = k;
+    });
+    var sel = $('#preset');
+    var opt = sel.querySelector('option[value="custom"]');
+    opt.hidden = opt.disabled = (found !== 'custom');   // "Custom" is only shown while the scale matches no preset
+    sel.value = found;
+  }
+  /* Refresh the "To" column, the fail row and the warnings of the scale tab. */
+  function updateScale() {
+    var asc = validScale().reverse();   // lowest starting mark first; among equal marks the lower GPA comes first
+    // "effective" rows: when two rows share a starting mark only the higher-GPA one (the last of the pair) is used.
+    var eff = asc.filter(function (r, i) { return i === asc.length - 1 || Number(asc[i + 1].from) !== Number(r.from); });
+    var dupFound = eff.length !== asc.length;
+
+    state.scale.forEach(function (r) {
+      var el = scaleRowsEl.querySelector('[data-id="' + r.id + '"]');
+      if (!el) return;
+      var to = $('[data-o="to"]', el), fi = $('[data-sf="from"]', el), gi = $('[data-sf="gpa"]', el);
+      var badF = !(isNum(r.from) && Number(r.from) >= 0 && Number(r.from) <= 100);
+      var badG = !(isNum(r.gpa) && Number(r.gpa) >= 0);
+      fi.setAttribute('aria-invalid', badF ? 'true' : 'false');
+      gi.setAttribute('aria-invalid', badG ? 'true' : 'false');
+      to.classList.remove('unused');
+      var idx = eff.indexOf(r);
+      if (badF || badG) { to.textContent = '—'; return; }
+      if (idx < 0) { to.textContent = 'unused'; to.classList.add('unused'); return; }
+      if (idx === eff.length - 1) { to.textContent = '100'; return; }
+      var nf = Number(eff[idx + 1].from);
+      to.textContent = (Number.isInteger(nf) && Number.isInteger(Number(r.from))) ? String(nf - 1) : '< ' + nf;
+    });
+
+    var low = lowestFrom();
+    $('#failTxt').textContent = low == null ? 'No valid rows' : 'Below ' + low;
+    $('#failGpaTxt').textContent = 'Fail · GPA ' + fg(state.settings.failGpa);
+    var html = '';
+    if (dupFound) html += '<div class="alert warn"><span><b>Two rows start at the same mark.</b> Only the row with the higher GPA is used; the other shows “unused”. Remove one of them.</span></div>';
+    if (!asc.length) html += '<div class="alert crit"><span><b>The scale is empty.</b> Every subject will count as failed. Add a row or reset to default.</span></div>';
+    $('#scaleAlerts').innerHTML = html;
+    syncPreset();
+  }
+
+  scaleRowsEl.addEventListener('input', function (e) {
+    var t = e.target, f = t.getAttribute('data-sf');
+    if (!f) return;
+    var id = t.closest('.srow').dataset.id;
+    var r = state.scale.find(function (x) { return x.id === id; });
+    if (!r) return;
+    r[f] = t.value === '' ? '' : Number(t.value);
+    updateScale(); update(); updateCgpa();
+  });
+  /* Keep the rows in order of their starting mark. Rows are moved (not rebuilt) and the focused
+     field is given its focus back, so typing and Tab never get interrupted. */
+  function sortScaleRows(keepFocus) {
+    var before = state.scale.map(function (r) { return r.id; }).join();
+    state.scale.sort(function (a, b) {
+      var x = isNum(a.from) ? Number(a.from) : 1e9, y = isNum(b.from) ? Number(b.from) : 1e9;
+      return x - y;
+    });
+    if (state.scale.map(function (r) { return r.id; }).join() === before) return;
+    state.scale.forEach(function (r) {
+      var el = scaleRowsEl.querySelector('[data-id="' + r.id + '"]');
+      if (el) scaleRowsEl.appendChild(el);
+    });
+    if (keepFocus && document.body.contains(keepFocus)) keepFocus.focus();
+    updateScale(); save();
+  }
+  // Sort when the user leaves the row (not while moving between the two boxes of the same row) ...
+  scaleRowsEl.addEventListener('focusout', function (e) {
+    if (!e.target.getAttribute('data-sf')) return;
+    var row = e.target.closest('.srow');
+    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+    sortScaleRows(e.relatedTarget);
+  });
+  // ... or when Enter is pressed in the "from" box.
+  scaleRowsEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.getAttribute('data-sf') === 'from') sortScaleRows(e.target);
+  });
+  scaleRowsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act="rms"]');
+    if (!b) return;
+    var id = b.closest('.srow').dataset.id;
+    state.scale = state.scale.filter(function (x) { return x.id !== id; });
+    renderScale(); update(); updateCgpa();
+  });
+  $('#addScale').addEventListener('click', function () {
+    var m = state.scale.reduce(function (a, r) { return isNum(r.from) ? Math.max(a, Number(r.from)) : a; }, 0);
+    var r = { id: nid(), from: Math.min(100, m + 1), gpa: 4.0 };
+    state.scale.push(r); renderScale(); update(); updateCgpa();
+    var el = scaleRowsEl.querySelector('[data-id="' + r.id + '"] [data-sf="from"]');
+    if (el) { el.focus(); el.select(); el.scrollIntoView({ block: 'nearest' }); }
+  });
+  armed($('#resetScale'), 'Click again to reset', function () {
+    state.scale = defaultScale(); state.settings = defaultSettings();
+    syncSettings(); renderScale(); update(); updateCgpa();
+  });
+  $('#preset').addEventListener('change', function (e) {
+    var build = PRESETS[e.target.value];
+    if (!build) return;
+    state.scale = build();
+    renderScale(); update(); updateCgpa();
+  });
+
+  /* Rules panel */
+  function syncSettings() {
+    $('#failGpa').value = state.settings.failGpa;
+    $('#inclFailed').checked = state.settings.includeFailed;
+    $('#roundMarks').checked = state.settings.round;
+  }
+  $('#failGpa').addEventListener('input', function (e) {
+    var n = Number(e.target.value);
+    state.settings.failGpa = (e.target.value !== '' && isFinite(n) && n >= 0) ? n : 0;
+    updateScale(); update();
+  });
+  $('#inclFailed').addEventListener('change', function (e) { state.settings.includeFailed = e.target.checked; update(); });
+  $('#roundMarks').addEventListener('change', function (e) { state.settings.round = e.target.checked; update(); });
+
+  /* ---------- 8. Tabs, routing and printing ---------- */
+  var VIEWS = {
+    calc:  { tab: '#tab-calc',  panel: '#viewCalc',  hash: '#calculator',    name: 'Semester GPA' },
+    cgpa:  { tab: '#tab-cgpa',  panel: '#viewCgpa',  hash: '#cgpa',          name: 'CGPA' },
+    scale: { tab: '#tab-scale', panel: '#viewScale', hash: '#grading-scale', name: 'Grading scale' }
+  };
+  var ORDER = ['calc', 'cgpa', 'scale'];
+  var current = 'calc';
+
+  function show(view) {
+    current = VIEWS[view] ? view : 'calc';
+    ORDER.forEach(function (k) {
+      var on = (k === current);
+      $(VIEWS[k].panel).hidden = !on;
+      var tab = $(VIEWS[k].tab);
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    });
+  }
+  function go(view) {
+    show(view);
+    try { history.replaceState(null, '', VIEWS[current].hash); }
+    catch (e) { try { location.hash = VIEWS[current].hash.slice(1); } catch (_) { /* ignore */ } }
+  }
+  function route() {
+    var h = location.hash, view = 'calc';
+    ORDER.forEach(function (k) { if (VIEWS[k].hash === h) view = k; });
+    show(view);
+  }
+  $$('.tab').forEach(function (t) {
+    t.addEventListener('click', function () { go(t.getAttribute('data-view')); });
+    // Arrow keys, Home and End move between tabs (standard tab-list behaviour).
+    t.addEventListener('keydown', function (e) {
+      var i = ORDER.indexOf(t.getAttribute('data-view')), n = -1;
+      if (e.key === 'ArrowRight') n = (i + 1) % ORDER.length;
+      else if (e.key === 'ArrowLeft') n = (i + ORDER.length - 1) % ORDER.length;
+      else if (e.key === 'Home') n = 0;
+      else if (e.key === 'End') n = ORDER.length - 1;
+      if (n < 0) return;
+      e.preventDefault(); go(ORDER[n]); $(VIEWS[ORDER[n]].tab).focus();
+    });
+  });
+  window.addEventListener('hashchange', route);
+
+  /* Print / Save as PDF: the browser's print dialog has a "Save as PDF" option. */
+  function printNow() { window.print(); }
+  ['#printBtn', '#printBtn2'].forEach(function (id) {
+    var b = $(id);
+    if (b) b.addEventListener('click', printNow);   // buttons can be left out of the page (e.g. inside a viewer that blocks printing)
+  });
+  window.addEventListener('beforeprint', function () {
+    $('#printMeta').textContent = VIEWS[current].name + ' · printed ' + new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  });
+
+  /* ---------- 9. Start-up ---------- */
+  load();
+  syncSettings();
+  renderSubjects();
+  renderScale();
+  renderCgpa();
+  update();
+  route();
+})();
+</script>
+</body>
+</html>
